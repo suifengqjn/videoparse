@@ -2,3 +2,5 @@
 .workbuddy/
 *.iml
 dist/
+mygo-update.key
+update-keys

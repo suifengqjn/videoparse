@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
 
 	"videoparse/internal/desktop"
 )
@@ -13,6 +14,7 @@ import (
 var page string
 
 func main() {
+	mygo.Use(updater.New(updater.Options{Language: "zh-Hans"}))
 	mygo.BindAs("Downloader", &desktop.Downloader{})
 	mygo.App.WhenReady(func() {
 		window := mygo.NewWindow(mygo.WindowOptions{Title: "短视频下载", Width: 1040, Height: 760})

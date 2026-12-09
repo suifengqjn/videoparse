@@ -101,6 +101,13 @@ progress{accent-color:var(--accent)}
       <button id="choose-folder" class="quiet" type="button">选择…</button>
     </div>
   </div>
+  <div class="setting">
+    <span>软件更新</span>
+    <div class="folder-row">
+      <button id="check-updates" class="quiet" type="button">检查更新</button>
+      <span class="hint" id="app-version"></span>
+    </div>
+  </div>
   <p class="hint" id="settings-error" role="status"></p>
   <div class="actions">
     <button id="cancel-settings" class="quiet" type="button">取消</button>
@@ -120,6 +127,17 @@ const ready = call('GetSettings').then(value => {
   el('destination').textContent = destinationLabel();
 });
 ready.catch(error => { el('feedback').textContent = error.message || String(error); });
+call('AppVersion').then(version => {
+  if (version) el('app-version').textContent = '当前版本 ' + version;
+}).catch(() => {});
+el('check-updates').onclick = async () => {
+  el('settings-error').textContent = '';
+  try {
+    await call('CheckForUpdates');
+  } catch (error) {
+    settingsError(error);
+  }
+};
 el('open-settings').onclick = async () => {
   el('settings-error').textContent = '';
   try { await ready; } catch (error) { settingsError(error); }
