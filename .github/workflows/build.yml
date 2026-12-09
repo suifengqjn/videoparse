@@ -1,0 +1,88 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            runner: windows-2025
+            target: windows/amd64
+            output: dist/windows-amd64/videoparse-setup-*-amd64.exe
+            package: videoparse-windows-x64-setup.exe
+          - name: macos-intel-x64
+            runner: macos-15-intel
+            target: darwin/amd64
+            output: dist/darwin-amd64/videoparse-*-amd64.dmg
+            package: videoparse-macos-intel-x64.dmg
+          - name: macos-apple-silicon-arm64
+            runner: macos-15
+            target: darwin/arm64
+            output: dist/darwin-arm64/videoparse-*-arm64.dmg
+            package: videoparse-macos-apple-silicon-arm64.dmg
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Build installer
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: go run github.com/egoist/mygo/cmd/mygo@v0.7.4 build -platform "$TARGET"
+      - name: Validate and stage installer
+        shell: bash
+        env:
+          OUTPUT: ${{ matrix.output }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          shopt -s nullglob
+          files=( $OUTPUT )
+          if [[ ${#files[@]} -ne 1 || ! -s "${files[0]}" ]]; then
+            echo "Expected exactly one non-empty installer matching $OUTPUT" >&2
+            exit 1
+          fi
+          mkdir -p packages
+          cp "${files[0]}" "packages/$PACKAGE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: videoparse-${{ matrix.name }}
+          path: packages/${{ matrix.package }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: videoparse-*
+          path: packages
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-${{ github.run_number }}
+          name: release-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
+          files: |
+            packages/videoparse-windows-x64-setup.exe
+            packages/videoparse-macos-intel-x64.dmg
+            packages/videoparse-macos-apple-silicon-arm64.dmg

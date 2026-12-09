@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>短视频下载</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,-apple-system,sans-serif;color:#f0f3ff;background:#111320;--muted:#a5adc4;--line:#30354a;--accent:#b9ffcf}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 86% 0%,#263d3f 0%,transparent 46%),radial-gradient(ellipse at 7% 0%,#282442 0%,transparent 45%)}
+main{max-width:1060px;margin:auto;padding:40px 42px}
+h1{font-size:clamp(28px,5vw,43px);margin:0 0 17px;letter-spacing:-.04em}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.quiet{color:inherit;background:transparent;border:1px solid var(--line);padding:9px 13px}
+.quiet:hover:enabled{background:#8993bb26}
+.gear{font-size:22px;line-height:1;width:44px;height:44px;padding:0}
+dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:20px;padding:24px;color:inherit;background:#171a29;box-shadow:0 20px 70px #0005}
+dialog::backdrop{background:#080b1877}
+dialog h2{margin-bottom:20px}
+.setting{display:grid;gap:8px;margin-bottom:18px}
+.folder-row,.actions{display:flex;gap:8px;align-items:center}
+.folder-row input,select{min-width:0;border:1px solid var(--line);border-radius:8px;padding:9px;background:transparent;color:inherit;font:inherit}
+.actions{justify-content:flex-end}
+#settings-error{min-height:18px;color:#ed7878}
+:root[data-theme="light"]{color-scheme:light;color:#17233a;background:#f4f6fb;--muted:#505d74;--line:#cbd4e4;--accent:#a3edbd}
+[data-theme="light"] body{background:radial-gradient(ellipse at 86% 0%,#d9f4e3,transparent 46%),radial-gradient(ellipse at 7% 0%,#e8e4fa,transparent 45%)}
+[data-theme="light"] .panel,[data-theme="light"] form,[data-theme="light"] dialog{background:#fff}
+[data-theme="light"] .tags span{color:#384763;background:#f5f7fc;border-color:var(--line)}
+[data-theme="light"] .empty-icon{color:#404c89;background:#e9ecff;border-color:#ccd3fb}
+[data-theme="light"] .media img{background:#edf1f8}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.tags span{font-size:12px;padding:5px 11px;background:#1a2030;border:1px solid #3a4356;border-radius:99px;color:#cfd7e9}
+form{display:flex;gap:10px;padding:8px;border:1px solid var(--line);border-radius:16px;background:#171b2a}
+input{min-width:0;flex:1;background:none;color:inherit;border:0;padding:0 12px;font:inherit;border-radius:8px}
+input::placeholder{color:var(--muted)}
+button{border:0;border-radius:10px;padding:12px 24px;color:#0c2519;background:var(--accent);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+button:hover:enabled{background:#d7ffe3}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #acb7ff;outline-offset:3px}
+.feedback{margin:12px 0 20px;min-height:22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.panel{border:1px solid var(--line);border-radius:20px;background:#171a29;padding:20px;min-height:315px}
+.empty{min-height:273px;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:var(--muted)}
+.empty-icon{width:53px;height:53px;display:grid;place-items:center;border:1px solid #414865;border-radius:16px;color:#c5ccff;background:#232842;font-size:21px}
+.result{display:grid;grid-template-columns:minmax(0,1fr) 196px;gap:22px}
+h2{font-size:19px;margin:0 0 4px;overflow-wrap:anywhere}
+.author{color:var(--muted);margin:0 0 14px;font-size:13px}
+.media{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.media img,.media video{width:100%;display:block;border-radius:12px;background:#0d0f18}
+.media img{aspect-ratio:1;object-fit:contain}
+.media video{max-height:420px}
+.media audio{width:100%}
+aside{border-left:1px solid var(--line);padding-left:20px}
+aside button,progress{width:100%}
+progress{accent-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:620px){main{padding:24px 16px}.result{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--line);padding:16px 0 0}button{padding-inline:15px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>短视频下载</h1>
+    <button id="open-settings" class="quiet gear" type="button" aria-label="设置" title="设置">⚙</button>
+  </header>
+  <div class="tags" aria-label="支持的平台">
+    <span>抖音</span><span>快手</span><span>小红书</span><span>哔哩哔哩</span><span>微博</span><span>今日头条</span><span>皮皮搞笑</span><span>皮皮虾</span><span>最右</span><span>豆包</span><span>即梦</span><span>网易云音乐</span>
+  </div>
+  <form id="form">
+    <input id="address" aria-label="分享链接或文案" placeholder="粘贴分享链接或整段分享文案" required autocomplete="off">
+    <button id="resolve">解析</button>
+  </form>
+  <div class="feedback" id="feedback" role="status"></div>
+  <section class="panel" aria-label="媒体预览">
+    <div class="empty" id="empty"><div class="empty-icon" aria-hidden="true">▶</div><div>解析后的媒体将在这里预览</div></div>
+    <div class="result" id="result" hidden>
+      <div>
+        <h2 id="title"></h2>
+        <p class="author" id="author"></p>
+        <div class="media" id="media"></div>
+      </div>
+      <aside>
+        <button id="download" type="button">下载</button>
+        <p class="hint" id="destination">保存位置 · 桌面</p>
+        <progress id="progress" aria-label="下载进度" max="100" hidden></progress>
+        <p class="hint" id="transfer" role="status"></p>
+      </aside>
+    </div>
+  </section>
+</main>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">设置</h2>
+  <div class="setting">
+    <label for="theme">主题模式</label>
+    <select id="theme"><option value="light">浅色</option><option value="dark">暗色</option></select>
+  </div>
+  <div class="setting">
+    <label for="folder">下载目录</label>
+    <div class="folder-row">
+      <input id="folder" readonly>
+      <button id="choose-folder" class="quiet" type="button">选择…</button>
+    </div>
+  </div>
+  <p class="hint" id="settings-error" role="status"></p>
+  <div class="actions">
+    <button id="cancel-settings" class="quiet" type="button">取消</button>
+    <button id="save-settings" type="button">保存</button>
+  </div>
+</dialog>
+<script>
+const el = id => document.getElementById(id);
+const call = (method, ...args) => window.mygo.call('Downloader.' + method, ...args);
+let settings = {theme: 'dark', directory: ''};
+const destinationLabel = () => '保存位置 · ' + (settings.directory || '桌面');
+const applyTheme = theme => document.documentElement.dataset.theme = theme;
+const settingsError = error => el('settings-error').textContent = error.message || String(error);
+const ready = call('GetSettings').then(value => {
+  settings = value;
+  applyTheme(settings.theme);
+  el('destination').textContent = destinationLabel();
+});
+ready.catch(error => { el('feedback').textContent = error.message || String(error); });
+el('open-settings').onclick = async () => {
+  el('settings-error').textContent = '';
+  try { await ready; } catch (error) { settingsError(error); }
+  el('theme').value = settings.theme;
+  el('folder').value = settings.directory;
+  el('settings').showModal();
+};
+el('theme').onchange = () => applyTheme(el('theme').value);
+el('settings').onclose = () => applyTheme(settings.theme);
+el('cancel-settings').onclick = () => el('settings').close();
+el('choose-folder').onclick = async () => {
+  el('settings-error').textContent = '';
+  el('choose-folder').disabled = el('save-settings').disabled = true;
+  try {
+    const folder = await call('ChooseDirectory', el('folder').value);
+    if (folder && el('settings').open) el('folder').value = folder;
+  } catch (error) {
+    settingsError(error);
+  } finally {
+    el('choose-folder').disabled = el('save-settings').disabled = false;
+  }
+};
+el('save-settings').onclick = async () => {
+  const next = {theme: el('theme').value, directory: el('folder').value};
+  el('settings-error').textContent = '';
+  el('save-settings').disabled = true;
+  try {
+    await call('SaveSettings', next);
+    settings = next;
+    applyTheme(settings.theme);
+    el('destination').textContent = destinationLabel();
+    el('settings').close();
+  } catch (error) {
+    settingsError(error);
+  } finally {
+    el('save-settings').disabled = false;
+  }
+};
+function preview(tag, raw, cover) {
+  if (!raw || !/^https?:\/\//i.test(raw)) return;
+  const node = document.createElement(tag);
+  if (tag === 'img') {
+    node.alt = '图集预览';
+    node.loading = 'lazy';
+  } else {
+    node.controls = true;
+    node.preload = 'metadata';
+    if (tag === 'video' && /^https?:\/\//i.test(cover || '')) node.poster = cover;
+  }
+  node.addEventListener('error', () => {
+    el('feedback').textContent = '部分资源无法预览，仍可尝试下载。';
+  });
+  node.src = raw;
+  el('media').append(node);
+}
+el('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const input = el('address').value.trim();
+  if (!input) return;
+  el('resolve').disabled = true;
+  el('result').hidden = true;
+  el('empty').hidden = false;
+  el('media').replaceChildren();
+  el('feedback').textContent = '正在解析…';
+  try {
+    const response = await call('Resolve', input);
+    if (response.code !== 200 || !response.data) throw new Error(response.msg || '解析失败');
+    const data = response.data;
+    el('title').textContent = data.title || data.desc || '未命名作品';
+    el('author').textContent = data.author?.name || '';
+    el('destination').textContent = destinationLabel();
+    el('transfer').textContent = '';
+    el('progress').hidden = true;
+    if (data.url) preview(data.music?.url === data.url ? 'audio' : 'video', data.url, data.cover);
+    for (const image of data.images || []) preview('img', image);
+    for (const live of data.live_photo || []) {
+      if (!(data.images || []).includes(live.image)) preview('img', live.image);
+      preview('video', live.video, live.image);
+    }
+    el('feedback').textContent = '';
+    el('empty').hidden = true;
+    el('result').hidden = false;
+  } catch (error) {
+    el('feedback').textContent = error.message || String(error);
+  } finally {
+    el('resolve').disabled = false;
+  }
+});
+el('download').addEventListener('click', async () => {
+  const bar = el('progress');
+  el('download').disabled = el('resolve').disabled = true;
+  el('destination').textContent = destinationLabel();
+  bar.hidden = false;
+  bar.removeAttribute('value');
+  el('transfer').textContent = '正在连接…';
+  let active = true;
+  const poll = setInterval(async () => {
+    try {
+      const {File, Count, Received, Total} = await call('Progress');
+      if (!active || !File) return;
+      const percent = Total > 0 ? Math.min(100, Math.floor(100 * Received / Total)) : null;
+      if (percent === null) bar.removeAttribute('value');
+      else bar.value = percent;
+      const amount = percent === null ? (Received / 1048576).toFixed(1) + ' MB' : percent + '%';
+      el('transfer').textContent = '文件 ' + File + '/' + Count + ' · ' + amount;
+    } catch {}
+  }, 250);
+  try {
+    const path = await call('Download');
+    bar.value = 100;
+    el('transfer').textContent = '下载完成';
+    el('destination').textContent = path;
+  } catch (error) {
+    bar.hidden = true;
+    el('transfer').textContent = error.message || String(error);
+  } finally {
+    active = false;
+    clearInterval(poll);
+    el('download').disabled = el('resolve').disabled = false;
+  }
+});
+</script>
+</body>
+</html>

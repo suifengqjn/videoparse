@@ -1,0 +1,7 @@
+{
+  "name": "短视频下载",
+  "slug": "videoparse",
+  "identifier": "com.github.suifengqjn.videoparse",
+  "version": "0.1.0",
+  "icon": "icon/icon.png"
+}
