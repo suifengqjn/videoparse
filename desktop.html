@@ -14,7 +14,10 @@ h1{font-size:clamp(28px,5vw,43px);margin:0 0 17px;letter-spacing:-.04em}
 header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .quiet{color:inherit;background:transparent;border:1px solid var(--line);padding:9px 13px}
 .quiet:hover:enabled{background:#8993bb26}
-.gear{font-size:22px;line-height:1;width:44px;height:44px;padding:0}
+.gear{position:relative;font-size:22px;line-height:1;width:44px;height:44px;padding:0}
+.update-dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#ed5059}
+.update-notice{margin-inline-start:6px;color:#ff787f;font-weight:600}
+[data-theme="light"] .update-notice{color:#bd2636}
 dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:20px;padding:24px;color:inherit;background:#171a29;box-shadow:0 20px 70px #0005}
 dialog::backdrop{background:#080b1877}
 dialog h2{margin-bottom:20px}
@@ -61,7 +64,7 @@ progress{accent-color:var(--accent)}
 <main>
   <header>
     <h1>AI采集</h1>
-    <button id="open-settings" class="quiet gear" type="button" aria-label="设置" title="设置">⚙</button>
+    <button id="open-settings" class="quiet gear" type="button" aria-label="设置" title="设置">⚙<span id="update-dot" class="update-dot" aria-hidden="true" hidden></span></button>
   </header>
   <div class="tags" aria-label="支持的平台">
     <span>抖音</span><span>快手</span><span>小红书</span><span>哔哩哔哩</span><span>微博</span><span>今日头条</span><span>皮皮搞笑</span><span>皮皮虾</span><span>最右</span><span>豆包</span><span>即梦</span><span>网易云音乐</span><span>微信视频号</span>
@@ -103,10 +106,9 @@ progress{accent-color:var(--accent)}
     </div>
   </div>
   <div class="setting">
-    <span>软件更新</span>
     <div class="folder-row">
       <button id="check-updates" class="quiet" type="button">检查更新</button>
-      <span class="hint" id="app-version"></span>
+      <span class="hint"><span id="app-version"></span><span id="update-notice" class="update-notice" hidden>软件有新版</span></span>
     </div>
   </div>
   <p class="hint" id="settings-error" role="status"></p>
@@ -130,6 +132,13 @@ const ready = call('GetSettings').then(value => {
 ready.catch(error => { el('feedback').textContent = error.message || String(error); });
 call('AppVersion').then(version => {
   if (version) el('app-version').textContent = '当前版本 ' + version;
+}).catch(() => {});
+call('HasUpdate').then(hasUpdate => {
+  if (!hasUpdate) return;
+  el('update-dot').hidden = false;
+  el('update-notice').hidden = false;
+  el('open-settings').setAttribute('aria-label', '设置，软件有新版');
+  el('open-settings').title = '设置 · 软件有新版';
 }).catch(() => {});
 el('check-updates').onclick = async () => {
   el('settings-error').textContent = '';

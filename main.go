@@ -14,7 +14,7 @@ import (
 var page string
 
 func main() {
-	mygo.Use(updater.New(updater.Options{Language: "zh-Hans"}))
+	mygo.Use(updater.New(updater.Options{Language: "zh-Hans", DisableAutomaticChecks: true}))
 	mygo.BindAs("Downloader", &desktop.Downloader{})
 	mygo.App.WhenReady(func() {
 		window := mygo.NewWindow(mygo.WindowOptions{Title: "AI采集", Width: 1200, Height: 840})
