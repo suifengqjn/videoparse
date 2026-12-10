@@ -28,7 +28,7 @@ func (d *Downloader) GetSettings() Settings {
 	defer d.mu.Unlock()
 	if d.settings.Theme == "" {
 		home, _ := os.UserHomeDir()
-		d.settings = Settings{Theme: "dark", Directory: filepath.Join(home, "Desktop")}
+		d.settings = Settings{Theme: "light", Directory: filepath.Join(home, "Desktop")}
 		if path, err := settingsPath(); err == nil {
 			if data, err := os.ReadFile(path); err == nil {
 				var saved Settings

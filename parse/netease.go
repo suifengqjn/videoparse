@@ -11,6 +11,10 @@ type Netease struct{ baseParser }
 
 func NewNetease(o Options) *Netease { return &Netease{newBase(o)} }
 func (n *Netease) Parse(ctx context.Context, input string) Response {
+	return n.withCloudFallback(ctx, input, n.parseLocal(ctx, input), "163_music?type=json")
+}
+
+func (n *Netease) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if raw == "" {
 		raw = input

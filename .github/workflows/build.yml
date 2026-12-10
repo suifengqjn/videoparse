@@ -73,7 +73,34 @@ jobs:
             echo "::error::Set the repository secret MYGO_UPDATER_PRIVATE_KEY before releasing"
             exit 1
           fi
-          go run github.com/egoist/mygo/cmd/mygo build -platform "$TARGET"
+          args=(-platform "$TARGET")
+          if [[ "$TARGET" == darwin/* ]]; then
+            args+=(-skip-dmg)
+          fi
+          go run github.com/egoist/mygo/cmd/mygo build "${args[@]}"
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
+      - name: Package macOS DMG with custom background
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          UPDATE_TARGET: ${{ matrix.update-target }}
+        run: |
+          python -m pip install dmgbuild==1.6.7
+          version="$(node -p "require('./mygo.json').version")"
+          name="$(node -p "require('./mygo.json').name")"
+          slug="$(node -p "require('./mygo.json').slug")"
+          build_dir="dist/$UPDATE_TARGET"
+          test -d "$build_dir/$name.app"
+          test -s resource/dmg_bj.png
+          dmg="$build_dir/$slug-$version-${UPDATE_TARGET#darwin-}.dmg"
+          dmgbuild -s resource/dmg_settings.py \
+            -D "app=$build_dir/$name.app" \
+            -D "background=$PWD/resource/dmg_bj.png" \
+            "$name" "$dmg"
+          hdiutil verify "$dmg"
       - name: Validate and stage installer
         shell: bash
         env:

@@ -11,6 +11,10 @@ type Zuiyou struct{ baseParser }
 
 func NewZuiyou(o Options) *Zuiyou { return &Zuiyou{newBase(o)} }
 func (z *Zuiyou) Parse(ctx context.Context, input string) Response {
+	return z.withCloudFallback(ctx, input, z.parseLocal(ctx, input), "zuiyou")
+}
+
+func (z *Zuiyou) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if x, e := z.resolve(ctx, raw); e == nil {
 		raw = x

@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>短视频下载</title>
+<title>AI采集</title>
 <style>
 :root{color-scheme:dark;font:15px system-ui,-apple-system,sans-serif;color:#f0f3ff;background:#111320;--muted:#a5adc4;--line:#30354a;--accent:#b9ffcf}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 86% 0%,#263d3f 0%,transparent 46%),radial-gradient(ellipse at 7% 0%,#282442 0%,transparent 45%)}
-main{max-width:1060px;margin:auto;padding:40px 42px}
+main{max-width:1060px;height:100vh;min-height:480px;margin:auto;padding:40px 42px;display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr)}
 h1{font-size:clamp(28px,5vw,43px);margin:0 0 17px;letter-spacing:-.04em}
 header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .quiet{color:inherit;background:transparent;border:1px solid var(--line);padding:9px 13px}
@@ -30,7 +30,7 @@ dialog h2{margin-bottom:20px}
 [data-theme="light"] .empty-icon{color:#404c89;background:#e9ecff;border-color:#ccd3fb}
 [data-theme="light"] .media img{background:#edf1f8}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
-.tags span{font-size:12px;padding:5px 11px;background:#1a2030;border:1px solid #3a4356;border-radius:99px;color:#cfd7e9}
+.tags span{font-size:12px;padding:5px 11px;background:#1a2030;border:1px solid #3a4356;border-radius:99px;color:#cfd7e9;white-space:nowrap}
 form{display:flex;gap:10px;padding:8px;border:1px solid var(--line);border-radius:16px;background:#171b2a}
 input{min-width:0;flex:1;background:none;color:inherit;border:0;padding:0 12px;font:inherit;border-radius:8px}
 input::placeholder{color:var(--muted)}
@@ -39,8 +39,8 @@ button:hover:enabled{background:#d7ffe3}
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid #acb7ff;outline-offset:3px}
 .feedback{margin:12px 0 20px;min-height:22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.panel{border:1px solid var(--line);border-radius:20px;background:#171a29;padding:20px;min-height:315px}
-.empty{min-height:273px;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:var(--muted)}
+.panel{border:1px solid var(--line);border-radius:20px;background:#171a29;padding:20px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.empty{height:100%;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:var(--muted)}
 .empty-icon{width:53px;height:53px;display:grid;place-items:center;border:1px solid #414865;border-radius:16px;color:#c5ccff;background:#232842;font-size:21px}
 .result{display:grid;grid-template-columns:minmax(0,1fr) 196px;gap:22px}
 h2{font-size:19px;margin:0 0 4px;overflow-wrap:anywhere}
@@ -48,7 +48,7 @@ h2{font-size:19px;margin:0 0 4px;overflow-wrap:anywhere}
 .media{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .media img,.media video{width:100%;display:block;border-radius:12px;background:#0d0f18}
 .media img{aspect-ratio:1;object-fit:contain}
-.media video{max-height:420px}
+.media video{height:auto;aspect-ratio:16/9;max-height:min(420px,42vh);object-fit:contain}
 .media audio{width:100%}
 aside{border-left:1px solid var(--line);padding-left:20px}
 aside button,progress{width:100%}
@@ -60,11 +60,12 @@ progress{accent-color:var(--accent)}
 <body>
 <main>
   <header>
-    <h1>短视频下载</h1>
+    <h1>AI采集</h1>
     <button id="open-settings" class="quiet gear" type="button" aria-label="设置" title="设置">⚙</button>
   </header>
   <div class="tags" aria-label="支持的平台">
-    <span>抖音</span><span>快手</span><span>小红书</span><span>哔哩哔哩</span><span>微博</span><span>今日头条</span><span>皮皮搞笑</span><span>皮皮虾</span><span>最右</span><span>豆包</span><span>即梦</span><span>网易云音乐</span>
+    <span>抖音</span><span>快手</span><span>小红书</span><span>哔哩哔哩</span><span>微博</span><span>今日头条</span><span>皮皮搞笑</span><span>皮皮虾</span><span>最右</span><span>豆包</span><span>即梦</span><span>网易云音乐</span><span>微信视频号</span>
+    <span>油管</span><span>TikTok</span><span>西瓜视频</span><span>好看视频</span><span>微视</span><span>梨视频</span><span>A站（AcFun）</span><span>知乎</span><span>绿洲</span><span>美拍</span><span>全民</span><span>虎牙</span><span>推特</span><span>Ins</span>
   </div>
   <form id="form">
     <input id="address" aria-label="分享链接或文案" placeholder="粘贴分享链接或整段分享文案" required autocomplete="off">
@@ -82,7 +83,7 @@ progress{accent-color:var(--accent)}
       <aside>
         <button id="download" type="button">下载</button>
         <p class="hint" id="destination">保存位置 · 桌面</p>
-        <progress id="progress" aria-label="下载进度" max="100" hidden></progress>
+        <progress id="progress" aria-label="下载进度" max="100" value="0" hidden></progress>
         <p class="hint" id="transfer" role="status"></p>
       </aside>
     </div>
@@ -117,7 +118,7 @@ progress{accent-color:var(--accent)}
 <script>
 const el = id => document.getElementById(id);
 const call = (method, ...args) => window.mygo.call('Downloader.' + method, ...args);
-let settings = {theme: 'dark', directory: ''};
+let settings = {theme: 'light', directory: ''};
 const destinationLabel = () => '保存位置 · ' + (settings.directory || '桌面');
 const applyTheme = theme => document.documentElement.dataset.theme = theme;
 const settingsError = error => el('settings-error').textContent = error.message || String(error);
@@ -185,7 +186,10 @@ function preview(tag, raw, cover) {
   } else {
     node.controls = true;
     node.preload = 'metadata';
-    if (tag === 'video' && /^https?:\/\//i.test(cover || '')) node.poster = cover;
+    if (tag === 'video') {
+      node.playsInline = true;
+      if (/^https?:\/\//i.test(cover || '')) node.poster = cover;
+    }
   }
   node.addEventListener('error', () => {
     el('feedback').textContent = '部分资源无法预览，仍可尝试下载。';
@@ -231,24 +235,24 @@ el('download').addEventListener('click', async () => {
   el('download').disabled = el('resolve').disabled = true;
   el('destination').textContent = destinationLabel();
   bar.hidden = false;
-  bar.removeAttribute('value');
-  el('transfer').textContent = '正在连接…';
+  bar.value = 0;
+  el('transfer').textContent = '正在连接… · 0%';
   let active = true;
   const poll = setInterval(async () => {
     try {
       const {File, Count, Received, Total} = await call('Progress');
-      if (!active || !File) return;
-      const percent = Total > 0 ? Math.min(100, Math.floor(100 * Received / Total)) : null;
-      if (percent === null) bar.removeAttribute('value');
-      else bar.value = percent;
-      const amount = percent === null ? (Received / 1048576).toFixed(1) + ' MB' : percent + '%';
-      el('transfer').textContent = '文件 ' + File + '/' + Count + ' · ' + amount;
+      if (!active || !File || !Count) return;
+      const currentFile = Total > 0 ? Math.min(1, Received / Total) : 0;
+      const percent = Math.min(99, Math.floor(100 * (File - 1 + currentFile) / Count));
+      bar.value = Math.max(bar.value, percent);
+      const received = Total > 0 ? '' : ' · 已接收 ' + (Received / 1048576).toFixed(1) + ' MB';
+      el('transfer').textContent = '文件 ' + File + '/' + Count + ' · ' + bar.value + '%' + received;
     } catch {}
   }, 250);
   try {
     const path = await call('Download');
     bar.value = 100;
-    el('transfer').textContent = '下载完成';
+    el('transfer').textContent = '下载完成 · 100%';
     el('destination').textContent = path;
   } catch (error) {
     bar.hidden = true;

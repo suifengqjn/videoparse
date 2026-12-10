@@ -13,6 +13,10 @@ type Bilibili struct{ baseParser }
 
 func NewBilibili(o Options) *Bilibili { return &Bilibili{newBase(o)} }
 func (b *Bilibili) Parse(ctx context.Context, input string) Response {
+	return b.withCloudFallback(ctx, input, b.parseLocal(ctx, input), "bilibili")
+}
+
+func (b *Bilibili) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if strings.Contains(raw, "b23.tv") {
 		if x, e := b.resolve(ctx, raw); e == nil {

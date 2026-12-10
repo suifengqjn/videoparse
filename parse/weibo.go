@@ -13,6 +13,10 @@ type Weibo struct{ baseParser }
 
 func NewWeibo(o Options) *Weibo { return &Weibo{newBase(o)} }
 func (w *Weibo) Parse(ctx context.Context, input string) Response {
+	return w.withCloudFallback(ctx, input, w.parseLocal(ctx, input), "weibo")
+}
+
+func (w *Weibo) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if strings.Contains(raw, "weibo.cn") {
 		if x, e := w.resolve(ctx, raw); e == nil {

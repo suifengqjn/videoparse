@@ -13,6 +13,10 @@ type Kuaishou struct{ baseParser }
 
 func NewKuaishou(o Options) *Kuaishou { return &Kuaishou{newBase(o)} }
 func (k *Kuaishou) Parse(ctx context.Context, input string) Response {
+	return k.withCloudFallback(ctx, input, k.parseLocal(ctx, input), "ksjx")
+}
+
+func (k *Kuaishou) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if raw == "" {
 		return fail(400, "缺少快手链接")

@@ -14,7 +14,7 @@ var ErrUnsupported = errors.New("暂不支持该链接")
 
 var shareLinkPattern = regexp.MustCompile(`(?i)https?://[^\s"'<>，。；！？、）》】]+`)
 
-// ParseURL extracts a supported link from a URL or copied share text and parses it.
+// ParseURL extracts a link from a URL or copied share text and parses it.
 func ParseURL(input string) Response {
 	return Parse(context.Background(), input, Options{})
 }
@@ -26,15 +26,28 @@ func Detect(input string, o Options) (Parser, error) {
 
 func Parse(ctx context.Context, input string, o Options) Response {
 	link, parser, err := selectLink(input, o)
-	if err != nil {
-		return fail(400, err)
+	if link == "" {
+		return fail(400, "没有找到有效的 HTTP 或 HTTPS 链接")
 	}
-	return parser.Parse(ctx, link)
+	if err == nil {
+		result := parser.Parse(ctx, link)
+		if _, isVideoChannel := parser.(*Wxsph); isVideoChannel {
+			return result
+		}
+		if result.Code == 200 && hasMedia(result.Data) {
+			return result
+		}
+	}
+	if ctx.Err() != nil {
+		return fail(504, "解析已取消或超时")
+	}
+	return parseFallback(ctx, link, o)
 }
 
 func selectLink(input string, o Options) (string, Parser, error) {
 	input = html.UnescapeString(input)
 	input = strings.NewReplacer("\u00a0", " ", `\:`, ":", `\/`, "/").Replace(input)
+	var firstLink string
 	for _, candidate := range shareLinkPattern.FindAllString(input, -1) {
 		candidate = strings.TrimRightFunc(candidate, func(r rune) bool {
 			return unicode.IsSpace(r) || strings.ContainsRune(".,;!)]}", r)
@@ -44,16 +57,25 @@ func selectLink(input string, o Options) (string, Parser, error) {
 			continue
 		}
 		link.Scheme = strings.ToLower(link.Scheme)
-		if parser, err := detectHost(strings.ToLower(strings.TrimSuffix(link.Hostname(), ".")), o); err == nil {
+		if firstLink == "" {
+			firstLink = link.String()
+		}
+		host := strings.ToLower(strings.TrimSuffix(link.Hostname(), "."))
+		if host == "weixin.qq.com" && strings.HasPrefix(link.Path, "/sph/") {
+			return link.String(), NewWxsph(o), nil
+		}
+		if parser, err := detectHost(host, o); err == nil {
 			return link.String(), parser, nil
 		}
 	}
-	return "", nil, ErrUnsupported
+	return firstLink, nil, ErrUnsupported
 }
 
 func detectHost(host string, o Options) (Parser, error) {
 	matches := func(domain string) bool { return host == domain || strings.HasSuffix(host, "."+domain) }
 	switch {
+	case matches("channels.weixin.qq.com"):
+		return NewWxsph(o), nil
 	case matches("douyin.com"):
 		return NewDouyin(o), nil
 	case matches("kuaishou.com") || matches("gifshow.com"):

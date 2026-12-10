@@ -41,8 +41,8 @@ func TestDouyinFormatImageAndVideo(t *testing.T) {
 	}
 }
 
-func TestUnsupported(t *testing.T) {
-	r := Parse(context.Background(), "https://example.com/a", Options{})
+func TestMissingLink(t *testing.T) {
+	r := Parse(context.Background(), "没有链接", Options{})
 	if r.Code != 400 {
 		t.Fatalf("code = %d, want 400", r.Code)
 	}

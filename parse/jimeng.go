@@ -10,6 +10,10 @@ type Jimeng struct{ baseParser }
 
 func NewJimeng(o Options) *Jimeng { return &Jimeng{newBase(o)} }
 func (j *Jimeng) Parse(ctx context.Context, input string) Response {
+	return j.withCloudFallback(ctx, input, j.parseLocal(ctx, input), "jimengai")
+}
+
+func (j *Jimeng) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if raw == "" {
 		raw = input

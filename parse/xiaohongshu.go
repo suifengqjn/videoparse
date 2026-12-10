@@ -13,6 +13,10 @@ type Xiaohongshu struct{ baseParser }
 
 func NewXiaohongshu(o Options) *Xiaohongshu { return &Xiaohongshu{newBase(o)} }
 func (x *Xiaohongshu) Parse(ctx context.Context, input string) Response {
+	return x.withCloudFallback(ctx, input, x.parseLocal(ctx, input), "toutiao")
+}
+
+func (x *Xiaohongshu) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if raw == "" {
 		return fail(400, "缺少小红书链接")

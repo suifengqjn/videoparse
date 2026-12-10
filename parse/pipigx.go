@@ -11,6 +11,10 @@ type Pipigx struct{ baseParser }
 
 func NewPipigx(o Options) *Pipigx { return &Pipigx{newBase(o)} }
 func (p *Pipigx) Parse(ctx context.Context, input string) Response {
+	return p.withCloudFallback(ctx, input, p.parseLocal(ctx, input), "pipigx")
+}
+
+func (p *Pipigx) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if raw == "" {
 		return fail(400, "缺少皮皮搞笑链接")

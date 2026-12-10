@@ -12,6 +12,10 @@ type Toutiao struct{ baseParser }
 
 func NewToutiao(o Options) *Toutiao { return &Toutiao{newBase(o)} }
 func (t *Toutiao) Parse(ctx context.Context, input string) Response {
+	return t.withCloudFallback(ctx, input, t.parseLocal(ctx, input), "toutiao")
+}
+
+func (t *Toutiao) parseLocal(ctx context.Context, input string) Response {
 	raw := shareURL(input)
 	if raw == "" {
 		return fail(400, "缺少头条链接")
