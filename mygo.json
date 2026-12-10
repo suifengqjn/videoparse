@@ -2,6 +2,6 @@
   "name": "AI采集",
   "slug": "videoparse",
   "identifier": "com.github.suifengqjn.videoparse",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "icon": "icon/icon.png"
 }
