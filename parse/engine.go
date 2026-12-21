@@ -76,7 +76,7 @@ func detectHost(host string, o Options) (Parser, error) {
 	switch {
 	case matches("channels.weixin.qq.com"):
 		return NewWxsph(o), nil
-	case matches("douyin.com"):
+	case matches("douyin.com") || matches("iesdouyin.com"):
 		return NewDouyin(o), nil
 	case matches("kuaishou.com") || matches("gifshow.com"):
 		return NewKuaishou(o), nil
