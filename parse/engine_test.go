@@ -10,7 +10,43 @@ import (
 
 type testTransport func(*http.Request) (*http.Response, error)
 
-func TestWxsphUsesOnlyDedicatedAPI(t *testing.T) {
+func TestNeteaseCloudRejectsPlaybackPages(t *testing.T) {
+	t.Setenv("BUGPK_API_KEY", "test-key")
+	const link = "https://music.163.com/song?id=35301130&userid=1709499040"
+	for _, tc := range []struct {
+		contentType string
+		wantCode    int
+	}{{"audio/mpeg", 200}, {"text/html", 404}} {
+		client := &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
+			resp := &http.Response{StatusCode: 200, Body: http.NoBody, Request: req, Header: make(http.Header)}
+			switch req.URL.Host {
+			case "music.163.com":
+				resp.Header.Set("Content-Type", "text/html")
+			case "api-new.ifphp.com":
+				if req.URL.Path != "/api/163_music" || req.URL.Query().Get("url") != link || req.URL.Query().Get("level") != "standard" {
+					t.Fatalf("unexpected cloud request: %s", req.URL)
+				}
+				resp.Body = io.NopCloser(strings.NewReader(`{"status":200,"name":"Song","ar_name":"Artist","url":"https://audio.example/song.mp3"}`))
+			case "audio.example":
+				resp.StatusCode = 206
+				resp.Header.Set("Content-Type", tc.contentType)
+			default:
+				t.Fatalf("unexpected request: %s", req.URL)
+			}
+			return resp, nil
+		})}
+		result := Parse(context.Background(), link, Options{Client: client})
+		if result.Code != tc.wantCode {
+			t.Fatalf("got %d want %d: %s", result.Code, tc.wantCode, result.Msg)
+		}
+		if tc.wantCode == 200 && (result.Data.Music == nil || result.Data.Author.Name != "Artist") {
+			t.Fatalf("missing audio metadata: %#v", result.Data)
+		}
+	}
+}
+
+func TestWxsphDedicatedThenAggregate(t *testing.T) {
+	t.Setenv("BUGPK_API_KEY", "test-key")
 	const link = "https://weixin.qq.com/sph/demo?a=1&b=2"
 	for _, body := range []string{
 		`{"code":200,"data":{"video_url":"https://media.example/video.mp4"}}`,
@@ -19,14 +55,19 @@ func TestWxsphUsesOnlyDedicatedAPI(t *testing.T) {
 		calls := 0
 		client := &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 			calls++
-			if req.Method != http.MethodGet || req.URL.Host != "api.bugpk.com" ||
-				req.URL.Path != "/api/wxsph" || req.URL.Query().Get("url") != link {
+			if req.Method != http.MethodGet || req.URL.Host != "api-new.ifphp.com" ||
+				req.Header.Get("X-API-Key") != "test-key" || req.URL.Query().Get("url") != link ||
+				(calls == 1 && req.URL.Path != "/api/wxsph") || (calls == 2 && req.URL.Path != "/api/svparse") {
 				t.Fatalf("unexpected request: %s %s", req.Method, req.URL)
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
 		})}
 		result := Parse(context.Background(), "分享 "+link+" 看看", Options{Client: client})
-		if calls != 1 || (result.Code == 200) != strings.Contains(body, "video_url") {
+		wantCalls := 2
+		if strings.Contains(body, "video_url") {
+			wantCalls = 1
+		}
+		if calls != wantCalls || (result.Code == 200) != (wantCalls == 1) {
 			t.Fatalf("calls = %d, result = %#v", calls, result)
 		}
 	}
@@ -37,6 +78,7 @@ func (f testTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func TestParseFallback(t *testing.T) {
+	t.Setenv("BUGPK_API_KEY", "test-key")
 	for _, link := range []string{
 		"https://example.com/post?id=1&source=share",
 		"https://www.douyin.com/video/1234567890123456789",
@@ -44,13 +86,13 @@ func TestParseFallback(t *testing.T) {
 		called := false
 		client := &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 			response := `{"aweme_detail":{"desc":"no media"}}`
-			if req.URL.Path == "/api/douyin" {
+			if req.URL.Path == "/api/dyjx" {
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":404}`)), Request: req}, nil
 			}
-			if req.URL.Host == "api.bugpk.com" {
+			if req.URL.Host == "api-new.ifphp.com" {
 				called = true
-				if req.Method != http.MethodGet || req.URL.Path != "/api/short_videos" ||
-					req.URL.Query().Get("url") != link || req.Header.Get("Cookie") != "" {
+				if req.Method != http.MethodGet || req.URL.Path != "/api/svparse" ||
+					req.URL.Query().Get("url") != link || req.Header.Get("Cookie") != "" || req.Header.Get("X-API-Key") != "test-key" {
 					t.Fatalf("unexpected fallback request: %s %s", req.Method, req.URL)
 				}
 				response = `{"code":200,"msg":"ok","data":{"author":"示例作者","uid":"42","url":"https://media.example/video.mp4"}}`
@@ -66,13 +108,14 @@ func TestParseFallback(t *testing.T) {
 }
 
 func TestDoubaoCloudRoutes(t *testing.T) {
+	t.Setenv("BUGPK_API_KEY", "test-key")
 	for _, tc := range []struct{ link, endpoint, payload, kind string }{
-		{"https://www.doubao.com/thread/test", "/api/dbduihua", `{"code":200,"images":[{"image_url":"https://media.example/a.jpg"}]}`, "image"},
-		{"https://www.doubao.com/video-sharing?video_id=test", "/api/dbvideos", `{"code":200,"data":{"play_info":{"main":"https://media.example/v.mp4"}}}`, "video"},
+		{"https://www.doubao.com/thread/test", "/api/doubao", `{"code":200,"images":[{"image_url":"https://media.example/a.jpg"}]}`, "image"},
+		{"https://www.doubao.com/video-sharing?video_id=test", "/api/doubao", `{"code":200,"data":{"play_info":{"main":"https://media.example/v.mp4"}}}`, "video"},
 	} {
 		client := &http.Client{Transport: testTransport(func(req *http.Request) (*http.Response, error) {
 			response := "{}"
-			if req.URL.Host == "api.bugpk.com" {
+			if req.URL.Host == "api-new.ifphp.com" {
 				if req.URL.Path != tc.endpoint || req.URL.Query().Get("url") != tc.link {
 					t.Fatalf("unexpected request: %s", req.URL)
 				}

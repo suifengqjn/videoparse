@@ -4,12 +4,42 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
+	"strings"
 )
 
-const cloudBaseURL = "https://api.bugpk.com/api/"
+const cloudBaseURL = "https://api-new.ifphp.com/api/"
+
+var cloudKeyExample = regexp.MustCompile(`(?i)X-API-Key:[\t ]*([^\s'` + "`" + `"]+)`)
+
+type cloudLinkParser struct {
+	baseParser
+	route string
+}
+
+func (p cloudLinkParser) Parse(ctx context.Context, input string) Response {
+	link := ExtractShareURL(input)
+	if link == "" {
+		return fail(400, "没有找到有效的分享链接")
+	}
+	return p.parseCloud(ctx, link, p.route)
+}
+
+func cloudAPIKey() string {
+	if key := strings.TrimSpace(os.Getenv("BUGPK_API_KEY")); key != "" {
+		return key
+	}
+	if data, err := os.ReadFile("api.md"); err == nil {
+		if match := cloudKeyExample.FindSubmatch(data); len(match) > 1 {
+			return string(match[1])
+		}
+	}
+	return ""
+}
 
 func parseFallback(ctx context.Context, link string, options Options) Response {
-	return newBase(options).parseCloud(ctx, link, "short_videos")
+	return newBase(options).parseCloud(ctx, link, "svparse")
 }
 
 func (b baseParser) withCloudFallback(ctx context.Context, input string, local Response, routes ...string) Response {
@@ -33,7 +63,15 @@ func (b baseParser) withCloudFallback(ctx context.Context, input string, local R
 }
 
 func (b baseParser) parseCloud(ctx context.Context, link, route string) Response {
+	key := cloudAPIKey()
+	if key == "" {
+		return fail(503, "云端解析需要 BUGPK_API_KEY，或在项目目录提供 api.md")
+	}
 	b.cookie = ""
+	// Do not forward the API key if the service redirects elsewhere.
+	client := *b.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	b.client = &client
 	endpoint, err := url.Parse(cloudBaseURL + route)
 	if err != nil {
 		return fail(500, "备用解析接口配置无效")
@@ -41,17 +79,25 @@ func (b baseParser) parseCloud(ctx context.Context, link, route string) Response
 	query := endpoint.Query()
 	query.Set("url", link)
 	endpoint.RawQuery = query.Encode()
-	data, _, err := b.request(ctx, http.MethodGet, endpoint.String(), nil, map[string]string{"Accept": "application/json"})
-	if err != nil {
-		return fail(502, "备用解析接口请求失败")
-	}
-	payload, err := decode(data)
-	if err != nil {
+	data, _, requestErr := b.request(ctx, http.MethodGet, endpoint.String(), nil, map[string]string{
+		"Accept": "application/json", "X-API-Key": key,
+	})
+	payload, decodeErr := decode(data)
+	if decodeErr != nil {
+		if requestErr != nil {
+			return fail(502, "备用解析接口请求失败")
+		}
 		return fail(502, "备用解析接口返回了无效数据")
 	}
-	if int(si(payload["code"])) != 200 {
-		if msg := ss(payload["msg"]); msg != "" {
-			return fail(502, "备用解析失败："+msg)
+	code := si(payload["code"])
+	if route == neteaseCloudRoute && code == 0 {
+		code = si(payload["status"])
+	}
+	if code != 200 || requestErr != nil {
+		for _, field := range []string{"msg", "message", "error"} {
+			if msg := ss(payload[field]); msg != "" {
+				return fail(502, "备用解析失败："+msg)
+			}
 		}
 		return fail(502, "备用解析失败")
 	}
@@ -81,7 +127,7 @@ func (b baseParser) parseCloud(ctx context.Context, link, route string) Response
 		r.Music = &Music{ss(music["title"]), ss(music["author"]), ss(music["url"]), ss(music["cover"])}
 	}
 	images := sa(item["images"])
-	if len(images) == 0 && route == "dbduihua" {
+	if len(images) == 0 && route == "doubao" {
 		images = sa(payload["images"])
 		if len(images) == 0 {
 			images = sa(payload["data"])
@@ -114,10 +160,25 @@ func (b baseParser) parseCloud(ctx context.Context, link, route string) Response
 		r.Desc = ss(item["prompt"])
 		r.Author = Author{Name: ss(path(item, "user_info", "nickname")), ID: ss(path(item, "user_info", "user_id"))}
 	}
-	if route == "163_music?type=json" && r.URL != nil {
+	if route == neteaseCloudRoute && r.URL != nil {
+		audio := b.playableAudio(ctx, *r.URL)
+		if audio == "" {
+			return fail(404, "网易云和备用接口均未提供可下载的音频")
+		}
+		r.URL = strptr(audio)
 		if r.Title == "" {
 			r.Title = ss(item["name"])
 		}
+		if r.Author.Name == "" {
+			r.Author.Name = ss(item["ar_name"])
+		}
+		if r.Cover == "" {
+			r.Cover = ss(item["pic"])
+		}
+		r.Quality = ss(item["level"])
+		r.Music = &Music{Title: r.Title, Author: r.Author.Name, URL: audio, Cover: r.Cover}
+	}
+	if route == "qishui" && r.URL != nil {
 		r.Music = &Music{Title: r.Title, Author: r.Author.Name, URL: *r.URL, Cover: r.Cover}
 	}
 	switch {

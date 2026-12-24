@@ -23,7 +23,7 @@ type Douyin struct{ baseParser }
 
 func NewDouyin(o Options) *Douyin { return &Douyin{newBase(o)} }
 func (d *Douyin) Parse(ctx context.Context, input string) Response {
-	return d.withCloudFallback(ctx, input, d.parseLocal(ctx, input), "douyin")
+	return d.withCloudFallback(ctx, input, d.parseLocal(ctx, input), "dyjx")
 }
 
 func (d *Douyin) parseLocal(ctx context.Context, input string) Response {

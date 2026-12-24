@@ -24,6 +24,12 @@ func Detect(input string, o Options) (Parser, error) {
 	return parser, err
 }
 
+// ExtractShareURL returns the URL selected from copied share text.
+func ExtractShareURL(input string) string {
+	link, _, _ := selectLink(input, Options{})
+	return link
+}
+
 func Parse(ctx context.Context, input string, o Options) Response {
 	link, parser, err := selectLink(input, o)
 	if link == "" {
@@ -31,7 +37,7 @@ func Parse(ctx context.Context, input string, o Options) Response {
 	}
 	if err == nil {
 		result := parser.Parse(ctx, link)
-		if _, isVideoChannel := parser.(*Wxsph); isVideoChannel {
+		if _, isNetease := parser.(*Netease); isNetease {
 			return result
 		}
 		if result.Code == 200 && hasMedia(result.Data) {
@@ -74,6 +80,10 @@ func selectLink(input string, o Options) (string, Parser, error) {
 func detectHost(host string, o Options) (Parser, error) {
 	matches := func(domain string) bool { return host == domain || strings.HasSuffix(host, "."+domain) }
 	switch {
+	case host == "qishui.douyin.com" || host == "music.douyin.com":
+		return cloudLinkParser{baseParser: newBase(o), route: "qishui"}, nil
+	case matches("dola.com"):
+		return cloudLinkParser{baseParser: newBase(o), route: "dola"}, nil
 	case matches("channels.weixin.qq.com"):
 		return NewWxsph(o), nil
 	case matches("douyin.com") || matches("iesdouyin.com"):

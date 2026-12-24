@@ -134,6 +134,10 @@ func (d *Downloader) save(ctx context.Context, dir string, index int, link strin
 		ext = ".webm"
 	case "audio/mpeg":
 		ext = ".mp3"
+	case "audio/flac", "audio/x-flac":
+		ext = ".flac"
+	case "audio/mp4":
+		ext = ".m4a"
 	case "image/jpeg":
 		ext = ".jpg"
 	case "image/png":
@@ -144,7 +148,7 @@ func (d *Downloader) save(ctx context.Context, dir string, index int, link strin
 		ext = ".gif"
 	}
 	switch strings.ToLower(ext) {
-	case ".mp4", ".mov", ".webm", ".m4a", ".mp3", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif":
+	case ".mp4", ".mov", ".webm", ".m4a", ".mp3", ".flac", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif":
 	default:
 		ext = ".bin"
 	}

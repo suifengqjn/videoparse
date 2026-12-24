@@ -74,7 +74,10 @@ progress{accent-color:var(--accent)}
     <input id="address" aria-label="分享链接或文案" placeholder="粘贴分享链接或整段分享文案" required autocomplete="off">
     <button id="resolve">解析</button>
   </form>
-  <div class="feedback" id="feedback" role="status"></div>
+  <div class="feedback">
+    <span id="feedback" role="status"></span>
+    <button id="open-greenvideo" class="quiet" type="button" hidden>复制链接并打开 GreenVideo</button>
+  </div>
   <section class="panel" aria-label="媒体预览">
     <div class="empty" id="empty"><div class="empty-icon" aria-hidden="true">▶</div><div>解析后的媒体将在这里预览</div></div>
     <div class="result" id="result" hidden>
@@ -206,10 +209,21 @@ function preview(tag, raw, cover) {
   node.src = raw;
   el('media').append(node);
 }
+let greenVideoInput = '';
+el('open-greenvideo').onclick = async () => {
+  try {
+    await call('OpenGreenVideo', greenVideoInput);
+    el('feedback').textContent = '链接已复制，请在 GreenVideo 中粘贴并解析。';
+  } catch (error) {
+    el('feedback').textContent = error.message || String(error);
+  }
+};
 el('form').addEventListener('submit', async event => {
   event.preventDefault();
   const input = el('address').value.trim();
   if (!input) return;
+  el('open-greenvideo').hidden = true;
+  greenVideoInput = '';
   el('resolve').disabled = true;
   el('result').hidden = true;
   el('empty').hidden = false;
@@ -217,7 +231,13 @@ el('form').addEventListener('submit', async event => {
   el('feedback').textContent = '正在解析…';
   try {
     const response = await call('Resolve', input);
-    if (response.code !== 200 || !response.data) throw new Error(response.msg || '解析失败');
+    if (response.code !== 200 || !response.data) {
+      if (/https?(?::|\\:)/i.test(input)) {
+        greenVideoInput = input;
+        el('open-greenvideo').hidden = false;
+      }
+      throw new Error(response.msg || '解析失败');
+    }
     const data = response.data;
     el('title').textContent = data.title || data.desc || '未命名作品';
     el('author').textContent = data.author?.name || '';

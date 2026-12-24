@@ -11,12 +11,7 @@ type Doubao struct{ baseParser }
 
 func NewDoubao(o Options) *Doubao { return &Doubao{newBase(o)} }
 func (d *Doubao) Parse(ctx context.Context, input string) Response {
-	result := d.parseLocal(ctx, input)
-	link, _, _ := selectLink(input, Options{})
-	if u, err := url.Parse(link); err == nil && (u.Path == "/video-sharing" || u.Query().Get("video_id") != "") {
-		return d.withCloudFallback(ctx, input, result, "dbvideos")
-	}
-	return d.withCloudFallback(ctx, input, result, "dbduihua", "dbvideos")
+	return d.withCloudFallback(ctx, input, d.parseLocal(ctx, input), "doubao")
 }
 
 func (d *Doubao) parseLocal(ctx context.Context, input string) Response {
